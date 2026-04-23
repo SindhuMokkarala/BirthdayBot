@@ -1,3 +1,4 @@
+import argparse
 import platform
 import time
 import traceback
@@ -18,7 +19,7 @@ from webdriver_manager.chrome import ChromeDriverManager
 
 GROUP_NAME = "No money woo hoo🎉"     # Change this to your WhatsApp group name
 EVENTS_FILE = "events.xlsx"  # first sheet: columns name, event_type, date
-RUN_TIME = "13:14"               # Daily run time in 24h format
+RUN_TIME = "13:38"               # Daily run time in 24h format
 PROFILE_DIR = ".chrome-profile"  # Stores WhatsApp login session locally
 
 # Optional: if WhatsApp changes again, set a stable XPath/CSS for your search <input> here (leave None to auto-detect).
@@ -338,7 +339,7 @@ def build_group_message(events_df):
         elif event_type == "anniversary":
             lines.append(f"💐 Happy Anniversary, {name}!")
         else:
-            lines.append(f"✨ Best wishes to {name} on this special day!")
+            lines.append(f"✨ Best wishes to {name} on {event_type}!")
 
     return "\n".join(lines)
 
@@ -352,8 +353,9 @@ def job():
         print("No birthdays or anniversaries today.")
         return
 
-    driver = build_driver()
+    driver = None
     try:
+        driver = build_driver()
         wait_for_whatsapp_login(driver)
         open_group_chat(driver, GROUP_NAME)
         send_message(driver, message)
@@ -363,10 +365,28 @@ def job():
         traceback.print_exc()
     finally:
         time.sleep(5)
-        driver.quit()
+        if driver is not None:
+            try:
+                driver.quit()
+            except Exception:
+                pass
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(
+        description="WhatsApp Web birthday/anniversary bot (internal schedule or --once for cron/launchd)."
+    )
+    parser.add_argument(
+        "--once",
+        action="store_true",
+        help="Run one check/send cycle and exit (use with cron, launchd, systemd timers).",
+    )
+    args = parser.parse_args()
+
+    if args.once:
+        job()
+        raise SystemExit(0)
+
     print("Starting WhatsApp Birthday/Anniversary Bot...")
     print("First run will require WhatsApp QR login.")
     schedule.every().day.at(RUN_TIME).do(job)
